@@ -178,19 +178,67 @@ const MenuBook = forwardRef<MenuBookHandle, Props>(function MenuBook(
 
 export default MenuBook;
 
+const VIDEO_RATE = 0.85; // 1.0'a göre %15 daha yavaş
+
+/**
+ * Kategori kapak videosu.
+ *
+ * Bumerang efekti dosyanın KENDİSİNE pişirilmiştir (ileri + ters birleşik —
+ * bkz. scripts/make-boomerang-videos.mjs), burada düz `loop` yeterli.
+ * Tarayıcılar videoyu geri oynatamaz; currentTime'ı geriye sarma denemesi her
+ * adımda keyframe'den çözüm gerektirdiği için ekranda donuk görünür.
+ */
+function CoverVideo({
+  src,
+  poster,
+  className,
+}: {
+  src: string;
+  poster?: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    // Bazı tarayıcılar kaynak yüklenince playbackRate'i 1.0'a döndürür.
+    const applyRate = () => {
+      v.playbackRate = VIDEO_RATE;
+    };
+    v.addEventListener("loadedmetadata", applyRate);
+    v.addEventListener("play", applyRate);
+    applyRate();
+    return () => {
+      v.removeEventListener("loadedmetadata", applyRate);
+      v.removeEventListener("play", applyRate);
+    };
+  }, [src]);
+
+  return (
+    <video
+      ref={ref}
+      src={src}
+      poster={poster}
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
+      className={className}
+    />
+  );
+}
+
 function VisualPage({ cat, tagline }: { cat: Category; tagline: string }) {
   const { lang } = useLang();
   const catName = pickLang(cat.nameI18n, cat.name, lang);
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {cat.cover.video ? (
-        <video
+        <CoverVideo
           src={cat.cover.video}
           poster={cat.cover.src}
-          autoPlay
-          muted
-          loop
-          playsInline
           className="h-full w-full object-cover"
         />
       ) : cat.cover.src ? (
